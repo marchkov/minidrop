@@ -179,8 +179,7 @@
     </div>
     <div class="limits" aria-label="Лимиты">
       <span class="pill"><?= (int) $CONFIG['expire_hours'] ?> ч хранения</span>
-      <span class="pill"><?= h(human_size((int) $CONFIG['max_file_size'])) ?> на файл</span>
-      <span class="pill"><?= h(human_size((int) $CONFIG['max_total'])) ?> на пакет</span>
+      <span class="pill">без лимита приложения</span>
     </div>
   </header>
 

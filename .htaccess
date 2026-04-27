@@ -1,5 +1,12 @@
 Options -Indexes
 
+<IfModule mod_php.c>
+  php_value upload_max_filesize 0
+  php_value post_max_size 0
+  php_value max_file_uploads 50
+  php_value memory_limit 1024M
+</IfModule>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteRule ^storage/ - [F,L]

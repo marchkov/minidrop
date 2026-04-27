@@ -8,6 +8,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 if (empty($_FILES['files']) || !is_array($_FILES['files']['name'])) {
+    $postLimit = ini_get('post_max_size');
+    $postLimitBytes = ini_bytes((string) $postLimit);
+
+    if ($postLimitBytes > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $postLimitBytes) {
+        json_error("Размер запроса больше лимита PHP post_max_size ({$postLimit}).");
+    }
+
     json_error('Файлы не переданы.');
 }
 
@@ -21,7 +28,7 @@ foreach ($_FILES['files']['size'] as $size) {
     $total += (int) $size;
 }
 
-if ($total > $CONFIG['max_total']) {
+if (is_int($CONFIG['max_total']) && $total > $CONFIG['max_total']) {
     json_error('Превышен общий лимит пакета.');
 }
 
@@ -66,14 +73,14 @@ try {
         $error = (int) $_FILES['files']['error'][$i];
 
         if ($error !== UPLOAD_ERR_OK) {
-            throw new RuntimeException("Ошибка загрузки файла {$name} (код {$error}).");
+            throw new RuntimeException(upload_error_message($error, $name));
         }
 
         if ($size <= 0) {
             throw new RuntimeException("Файл {$name} пустой.");
         }
 
-        if ($size > $CONFIG['max_file_size']) {
+        if (is_int($CONFIG['max_file_size']) && $size > $CONFIG['max_file_size']) {
             throw new RuntimeException("Файл {$name} превышает лимит.");
         }
 
@@ -89,11 +96,7 @@ try {
             throw new RuntimeException("Не удалось сохранить файл {$name}.");
         }
 
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = $finfo ? (finfo_file($finfo, $dest) ?: 'application/octet-stream') : 'application/octet-stream';
-        if ($finfo) {
-            finfo_close($finfo);
-        }
+        $mime = detect_mime($dest);
 
         $stmt = $pdo->prepare('INSERT INTO files(bundle_id, orig_name, stored_name, mime, size) VALUES (?, ?, ?, ?, ?)');
         $stmt->execute([$bundleId, $name, $stored, $mime, $size]);

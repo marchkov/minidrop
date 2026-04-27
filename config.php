@@ -11,8 +11,8 @@ $CONFIG = [
     'storage_dir' => __DIR__ . '/storage',
     'db_path' => __DIR__ . '/data.sqlite',
     'expire_hours' => 72,
-    'max_file_size' => 1024 * 1024 * 512,
-    'max_total' => 1024 * 1024 * 1024,
+    'max_file_size' => null,
+    'max_total' => null,
     'allowed_ext' => null,
 ];
 
@@ -59,4 +59,60 @@ function remove_dir(string $dir): void
     }
 
     @rmdir($dir);
+}
+
+function ini_bytes(string $value): int
+{
+    $value = trim($value);
+    if ($value === '') {
+        return 0;
+    }
+
+    $unit = strtolower($value[strlen($value) - 1]);
+    $bytes = (int) $value;
+
+    return match ($unit) {
+        'g' => $bytes * 1024 * 1024 * 1024,
+        'm' => $bytes * 1024 * 1024,
+        'k' => $bytes * 1024,
+        default => $bytes,
+    };
+}
+
+function upload_error_message(int $error, string $name): string
+{
+    return match ($error) {
+        UPLOAD_ERR_INI_SIZE => "Файл {$name} больше лимита PHP upload_max_filesize (" . ini_get('upload_max_filesize') . ').',
+        UPLOAD_ERR_FORM_SIZE => "Файл {$name} больше лимита формы.",
+        UPLOAD_ERR_PARTIAL => "Файл {$name} загрузился не полностью.",
+        UPLOAD_ERR_NO_FILE => "Файл {$name} не был передан.",
+        UPLOAD_ERR_NO_TMP_DIR => 'На сервере нет временного каталога для загрузок.',
+        UPLOAD_ERR_CANT_WRITE => 'Сервер не смог записать файл на диск.',
+        UPLOAD_ERR_EXTENSION => 'PHP-расширение остановило загрузку файла.',
+        default => "Ошибка загрузки файла {$name} (код {$error}).",
+    };
+}
+
+function detect_mime(string $path): string
+{
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo) {
+            $mime = finfo_file($finfo, $path);
+            finfo_close($finfo);
+
+            if (is_string($mime) && $mime !== '') {
+                return $mime;
+            }
+        }
+    }
+
+    if (function_exists('mime_content_type')) {
+        $mime = mime_content_type($path);
+        if (is_string($mime) && $mime !== '') {
+            return $mime;
+        }
+    }
+
+    return 'application/octet-stream';
 }
